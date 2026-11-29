@@ -19,8 +19,8 @@ admitting RDP only from inside the vnet, forward AND reverse private DNS zones a
 VM, a free Developer bastion as the only door (no public IPs anywhere), a generated admin password
 whose retrievable copy lives in a key vault (written write-only), Log Analytics with VM Insights
 wired to every VM through their system identities, and two hardened VMs exercising the full surface:
-a hotpatch-enabled AzureEdition image with platform patching, a timezone, data disks (auto LUNs) and
-a PowerShell run command, plus an explicit image reference with spot pricing, a zone, a static
+a hotpatch-enabled AzureEdition image with platform patching, a timezone, data disks (auto LUNs,
+closed to the network by default), timeouts and a PowerShell run command, plus an explicit image reference with spot pricing, a zone, a static
 private IP, accelerated networking, Azure Hybrid Benefit, and a Premium OS disk. The disposable
 example vault opts out of the keyvault module's firewall default so the runner can reach the data
 plane. Run it with `just e2e complete`, which applies the stack then always destroys it.
