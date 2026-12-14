@@ -147,7 +147,7 @@ module "windows_vm" {
   }
 
   windows_virtual_machines = {
-    "vm-ldo-app-uks-prd-001" = {
+    "vm-app-ldo-uks-prd-001" = {
       size                = "Standard_D2s_v5"
       admin_username      = "azureadmin"
       admin_password      = random_password.admin.result
@@ -160,7 +160,7 @@ module "windows_vm" {
     }
 
     # A Windows 11 desktop: license_type = "Windows_Client" comes from the catalog entry.
-    "vm-ldo-dsk-uks-prd-001" = {
+    "vm-dsk-ldo-uks-prd-001" = {
       size                = "Standard_D2lds_v6"
       admin_username      = "azureadmin"
       admin_password      = random_password.admin.result
