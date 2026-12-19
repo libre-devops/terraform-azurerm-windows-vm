@@ -878,6 +878,149 @@ run "vm_insights_rule_defaults" {
     condition     = azurerm_monitor_data_collection_rule.vm_insights[0].kind == null && azurerm_monitor_data_collection_rule.vm_insights[0].data_sources[0].performance_counter[0].sampling_frequency_in_seconds == 60
     error_message = "The rule should stay OS-agnostic and sample every 60 seconds by default."
   }
+
+  assert {
+    condition     = azurerm_monitor_data_collection_rule.vm_insights[0].identity[0].type == "SystemAssigned"
+    error_message = "The created rule should get a system-assigned identity when data_collection_rule_identity is unset."
+  }
+}
+
+# data_collection_rule_identity = { type = "None" } leaves the rule without an identity block.
+run "vm_insights_rule_identity_none" {
+  command = plan
+
+  variables {
+    vm_insights = {
+      log_analytics_workspace_id    = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-t/providers/Microsoft.OperationalInsights/workspaces/log-t"
+      data_collection_rule_identity = { type = "None" }
+    }
+    windows_virtual_machines = {
+      "vm-mon" = {
+        size                = "Standard_B2s"
+        admin_username      = "azureadmin"
+        admin_password      = "CorrectHorseBatteryStaple1!"
+        source_image_simple = "WindowsServer2025"
+        subnet_id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-t/providers/Microsoft.Network/virtualNetworks/vnet-t/subnets/snet"
+      }
+    }
+  }
+
+  assert {
+    condition     = length(azurerm_monitor_data_collection_rule.vm_insights[0].identity) == 0
+    error_message = "data_collection_rule_identity None should omit the rule's identity block."
+  }
+}
+
+# A UserAssigned rule identity without identity_ids is refused at plan time.
+run "rejects_rule_user_assigned_identity_without_ids" {
+  command = plan
+
+  variables {
+    vm_insights = {
+      log_analytics_workspace_id    = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-t/providers/Microsoft.OperationalInsights/workspaces/log-t"
+      data_collection_rule_identity = { type = "UserAssigned" }
+    }
+    windows_virtual_machines = {
+      "vm-mon" = {
+        size                = "Standard_B2s"
+        admin_username      = "azureadmin"
+        admin_password      = "CorrectHorseBatteryStaple1!"
+        source_image_simple = "WindowsServer2025"
+        subnet_id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-t/providers/Microsoft.Network/virtualNetworks/vnet-t/subnets/snet"
+      }
+    }
+  }
+
+  expect_failures = [var.vm_insights]
+}
+
+# The rule identity shapes the rule the module creates, so it is refused with an existing rule.
+run "rejects_rule_identity_with_existing_dcr" {
+  command = plan
+
+  variables {
+    vm_insights = {
+      data_collection_rule_id       = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-t/providers/Microsoft.Insights/dataCollectionRules/dcr-existing"
+      data_collection_rule_identity = { type = "None" }
+    }
+    windows_virtual_machines = {
+      "vm-mon" = {
+        size                = "Standard_B2s"
+        admin_username      = "azureadmin"
+        admin_password      = "CorrectHorseBatteryStaple1!"
+        source_image_simple = "WindowsServer2025"
+        subnet_id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-t/providers/Microsoft.Network/virtualNetworks/vnet-t/subnets/snet"
+      }
+    }
+  }
+
+  expect_failures = [var.vm_insights]
+}
+
+# identity = { type = "None" } omits the VM's identity block.
+run "identity_none_omits_block" {
+  command = plan
+
+  variables {
+    windows_virtual_machines = {
+      "vm-noid" = {
+        size                = "Standard_B2s"
+        admin_username      = "azureadmin"
+        admin_password      = "CorrectHorseBatteryStaple1!"
+        source_image_simple = "WindowsServer2025"
+        subnet_id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-t/providers/Microsoft.Network/virtualNetworks/vnet-t/subnets/snet"
+        identity            = { type = "None" }
+      }
+    }
+  }
+
+  assert {
+    condition     = length(azurerm_windows_virtual_machine.this["vm-noid"].identity) == 0
+    error_message = "identity None should omit the identity block entirely."
+  }
+}
+
+# A UserAssigned identity without identity_ids is refused at plan time.
+run "rejects_user_assigned_identity_without_ids" {
+  command = plan
+
+  variables {
+    windows_virtual_machines = {
+      "vm-ua" = {
+        size                = "Standard_B2s"
+        admin_username      = "azureadmin"
+        admin_password      = "CorrectHorseBatteryStaple1!"
+        source_image_simple = "WindowsServer2025"
+        subnet_id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-t/providers/Microsoft.Network/virtualNetworks/vnet-t/subnets/snet"
+        identity            = { type = "UserAssigned" }
+      }
+    }
+  }
+
+  expect_failures = [var.windows_virtual_machines]
+}
+
+# identity_ids with a SystemAssigned identity is refused too.
+run "rejects_identity_ids_with_system_assigned" {
+  command = plan
+
+  variables {
+    windows_virtual_machines = {
+      "vm-sa" = {
+        size                = "Standard_B2s"
+        admin_username      = "azureadmin"
+        admin_password      = "CorrectHorseBatteryStaple1!"
+        source_image_simple = "WindowsServer2025"
+        subnet_id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-t/providers/Microsoft.Network/virtualNetworks/vnet-t/subnets/snet"
+        identity = {
+          type         = "SystemAssigned"
+          identity_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-t/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-t"]
+        }
+      }
+    }
+  }
+
+  expect_failures = [var.windows_virtual_machines]
 }
 
 run "rejects_rule_settings_with_existing_dcr" {
