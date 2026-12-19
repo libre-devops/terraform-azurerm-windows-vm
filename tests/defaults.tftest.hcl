@@ -934,6 +934,30 @@ run "rejects_rule_user_assigned_identity_without_ids" {
   expect_failures = [var.vm_insights]
 }
 
+# azurerm takes one identity type on a data collection rule, so the combined type is refused at plan
+# time rather than by the provider.
+run "rejects_rule_combined_identity_type" {
+  command = plan
+
+  variables {
+    vm_insights = {
+      log_analytics_workspace_id    = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-t/providers/Microsoft.OperationalInsights/workspaces/log-t"
+      data_collection_rule_identity = { type = "SystemAssigned, UserAssigned", identity_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-t/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-t"] }
+    }
+    windows_virtual_machines = {
+      "vm-mon" = {
+        size                = "Standard_B2s"
+        admin_username      = "azureadmin"
+        admin_password      = "CorrectHorseBatteryStaple1!"
+        source_image_simple = "WindowsServer2025"
+        subnet_id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-t/providers/Microsoft.Network/virtualNetworks/vnet-t/subnets/snet"
+      }
+    }
+  }
+
+  expect_failures = [var.vm_insights]
+}
+
 # The rule identity shapes the rule the module creates, so it is refused with an existing rule.
 run "rejects_rule_identity_with_existing_dcr" {
   command = plan
